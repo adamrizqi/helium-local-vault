@@ -52,13 +52,22 @@ function renderEntries() {
     return;
   }
 
-  for (const entry of visible) {
+  visible.forEach((entry, index) => {
     const card = document.createElement("article");
     card.className = "entry";
+    card.style.animationDelay = `${Math.min(index, 8) * 45}ms`;
 
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = (entry.site.trim()[0] || "?").toUpperCase();
+
+    const body = document.createElement("div");
+    body.className = "entryBody";
     const title = document.createElement("strong");
     title.textContent = entry.site;
     const subtitle = document.createElement("span");
+    subtitle.className = "username";
     subtitle.textContent = entry.username;
 
     const actions = document.createElement("div");
@@ -66,6 +75,7 @@ function renderEntries() {
 
     const fill = document.createElement("button");
     fill.type = "button";
+    fill.className = "fill";
     fill.textContent = "Autofill";
     fill.addEventListener("click", () => autofill(entry));
 
@@ -79,6 +89,7 @@ function renderEntries() {
 
     const remove = document.createElement("button");
     remove.type = "button";
+    remove.className = "danger";
     remove.textContent = "Hapus";
     remove.addEventListener("click", async () => {
       if (!confirm(`Hapus password untuk ${entry.site}?`)) return;
@@ -89,9 +100,10 @@ function renderEntries() {
     });
 
     actions.append(fill, copy, remove);
-    card.append(title, subtitle, actions);
+    body.append(title, subtitle, actions);
+    card.append(avatar, body);
     container.append(card);
-  }
+  });
 }
 
 async function autofill(entry) {

@@ -7,71 +7,86 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
+    <div class="orb" aria-hidden="true"></div>
     <main>
       <header>
-        <div class="mark" aria-hidden="true">🔐</div>
-        <div>
-          <h1>Local Vault</h1>
-          <p>Password tersimpan lokal &amp; terenkripsi</p>
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>
         </div>
-        <button id="lockButton" class="ghost hidden" type="button">Kunci</button>
+        <div class="brand">
+          <h1>Local Vault</h1>
+          <p>for Helium</p>
+        </div>
+        <span class="badge">Lokal</span>
+        <button id="lockButton" class="iconButton hidden" type="button" title="Kunci vault" aria-label="Kunci vault">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        </button>
       </header>
 
       <p id="status" role="status" aria-live="polite"></p>
 
-      <section id="setupView" class="hidden">
-        <h2>Buat vault baru</h2>
+      <section id="setupView" class="hidden panel">
+        <p class="eyebrow">Mulai</p>
+        <h2>Vault pribadimu,<br />di perangkatmu.</h2>
         <p class="hint">
           Master password ini satu-satunya kunci. Kalau lupa, vault tidak bisa
-          dibuka lagi. Simpan baik-baik dan export backup terenkripsi secara berkala.
+          dibuka lagi — simpan baik-baik dan export backup secara berkala.
         </p>
         <label>Master password
-          <input id="setupPassword" type="password" autocomplete="new-password" minlength="10" />
+          <input id="setupPassword" type="password" autocomplete="new-password" minlength="10" placeholder="Minimal 10 karakter" />
         </label>
         <label>Ulangi master password
-          <input id="setupPassword2" type="password" autocomplete="new-password" minlength="10" />
+          <input id="setupPassword2" type="password" autocomplete="new-password" minlength="10" placeholder="Ketik sekali lagi" />
         </label>
-        <button id="setupButton" class="primary" type="button">Buat vault</button>
+        <button id="setupButton" class="primary" type="button"><span>Buat vault</span><span class="arrow" aria-hidden="true">→</span></button>
+        <div class="chips" aria-hidden="true"><span>AES-256-GCM</span><span>Tanpa akun</span><span>Tanpa server</span></div>
       </section>
 
-      <section id="unlockView" class="hidden">
-        <h2>Buka vault</h2>
+      <section id="unlockView" class="hidden panel">
+        <p class="eyebrow">Selamat datang kembali</p>
+        <h2>Buka vault.</h2>
+        <p class="hint">Satu master password, semua loginmu. Tidak ada yang meninggalkan perangkat ini.</p>
         <label>Master password
-          <input id="unlockPassword" type="password" autocomplete="current-password" />
+          <input id="unlockPassword" type="password" autocomplete="current-password" placeholder="••••••••••" />
         </label>
-        <button id="unlockButton" class="primary" type="button">Buka</button>
+        <button id="unlockButton" class="primary" type="button"><span>Buka vault</span><span class="arrow" aria-hidden="true">→</span></button>
+        <div class="chips" aria-hidden="true"><span>AES-256-GCM</span><span>Tanpa akun</span><span>Tanpa server</span></div>
       </section>
 
       <section id="vaultView" class="hidden">
-        <input id="search" type="search" placeholder="Cari situs atau username…" />
+        <div class="searchWrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search" type="search" placeholder="Cari situs atau username…" />
+        </div>
         <div id="entries" class="entries"></div>
 
-        <details>
-          <summary>Tambah password</summary>
+        <details class="addCard">
+          <summary><span class="plus" aria-hidden="true">+</span> Tambah password</summary>
           <label>Situs / domain
             <input id="entrySite" type="text" placeholder="contoh.com" autocomplete="off" />
           </label>
           <label>Username / email
-            <input id="entryUsername" type="text" autocomplete="off" />
+            <input id="entryUsername" type="text" autocomplete="off" placeholder="nama@email.com" />
           </label>
           <label>Password
             <span class="row">
-              <input id="entryPassword" type="text" autocomplete="off" />
-              <button id="generateButton" type="button">Generate</button>
+              <input id="entryPassword" type="text" autocomplete="off" placeholder="Password kuat" />
+              <button id="generateButton" class="secondary" type="button">Generate</button>
             </span>
           </label>
-          <label>Catatan (opsional)
+          <label>Catatan <span class="optional">opsional</span>
             <input id="entryNotes" type="text" autocomplete="off" />
           </label>
-          <button id="addButton" class="primary" type="button">Simpan terenkripsi</button>
+          <button id="addButton" class="primary" type="button"><span>Simpan terenkripsi</span><span class="arrow" aria-hidden="true">→</span></button>
         </details>
 
         <div class="row backup">
-          <button id="exportButton" type="button">Export backup</button>
-          <label class="fileButton">Import backup
+          <button id="exportButton" class="secondary" type="button">↓&nbsp; Export backup</button>
+          <label class="fileButton secondary">↑&nbsp; Import backup
             <input id="importFile" type="file" accept="application/json,.json" hidden />
           </label>
         </div>
+        <p class="foot">Terenkripsi di perangkat ini · tidak ada server</p>
       </section>
     </main>
     <script type="module" src="popup.js"></script>
