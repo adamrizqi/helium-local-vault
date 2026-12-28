@@ -21,9 +21,10 @@ encrypted on your own device and opens only with your master password.
 - Autofill that only runs on the saved host or its subdomains —
   look-alike domains such as `example.com.evil.test` are rejected
 - Save offer after you submit a login form: a small card asks whether to
-  save the password, then you confirm inside the popup after unlocking.
-  The pending credential lives only in session storage until you confirm
-  or dismiss it, and never leaves the browser
+  save the password, including after the usual post-login redirect, then
+  you confirm inside the popup after unlocking. The offer lives only in
+  session storage for up to two minutes (ten once accepted), and the
+  credential never leaves the browser
 - Export/import an encrypted backup file (the backup still needs the master password)
 - Works in Helium and other Chromium browsers (Manifest V3)
 

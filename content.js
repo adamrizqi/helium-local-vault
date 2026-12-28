@@ -1,7 +1,7 @@
 // Detects a submitted login form and offers to save the password.
 // The credential never leaves the browser: it is handed to the extension's
-// background worker, which keeps it in session storage until the user
-// confirms inside the extension popup (where the vault is unlocked).
+// background worker before the page can navigate away, kept briefly in
+// session storage, and only saved after the user confirms in the popup.
 (() => {
   if (window.top !== window) return;
   if (!/^https?:$/.test(location.protocol)) return;
@@ -83,8 +83,8 @@
         <div class="row">
           <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
           <div>
-            <strong>Simpan password untuk ${credential.site}?</strong>
-            <p>${credential.username || "Akun ini"} · tersimpan hanya di perangkat Anda.</p>
+            <strong></strong>
+            <p></p>
           </div>
         </div>
         <div class="actions">
@@ -92,21 +92,30 @@
           <button class="save" type="button">Simpan</button>
         </div>
       </div>`;
+    root.querySelector("strong").textContent =
+      `Simpan password untuk ${credential.site}?`;
+    root.querySelector("p").textContent =
+      `${credential.username || "Akun ini"} · tersimpan hanya di perangkat Anda.`;
     const [later, save] = root.querySelectorAll("button");
-    later.addEventListener("click", removeBanner);
+    later.addEventListener("click", () => {
+      chrome.runtime.sendMessage({ type: "discard-offer" });
+      removeBanner();
+    });
     save.addEventListener("click", () => {
-      chrome.runtime.sendMessage(
-        { type: "pending-credential", credential },
-        () => {
-          const text = root.querySelector("p");
-          const title = root.querySelector("strong");
+      chrome.runtime.sendMessage({ type: "accept-offer" }, (response) => {
+        const text = root.querySelector("p");
+        const title = root.querySelector("strong");
+        if (response?.ok) {
           title.textContent = "Hampir selesai.";
           text.textContent =
             "Klik ikon Local Vault di bilah browser untuk menyelesaikan penyimpanan.";
-          root.querySelector(".actions").remove();
-          setTimeout(removeBanner, 6000);
-        },
-      );
+        } else {
+          title.textContent = "Tawaran simpan sudah kedaluwarsa.";
+          text.textContent = "Masuk sekali lagi untuk menampilkan tawaran ini.";
+        }
+        root.querySelector(".actions").remove();
+        setTimeout(removeBanner, 6000);
+      });
     });
     document.documentElement.append(bannerHost);
     setTimeout(() => {
@@ -126,8 +135,20 @@
     const key = `${credential.site}|${credential.username}|${credential.password}`;
     if (key === lastPromptKey) return;
     lastPromptKey = key;
-    // Let the login proceed first; the offer appears right after submit.
-    setTimeout(() => showBanner(credential), 350);
+    // Hand the credential to the background worker immediately, before a
+    // redirect can destroy this page. If the page stays put, show the
+    // banner here; if it navigates, the next page asks for the offer.
+    chrome.runtime.sendMessage(
+      { type: "offer-credential", credential },
+      (response) => {
+        if (response?.ok) {
+          setTimeout(
+            () => showBanner({ site: credential.site, username: credential.username }),
+            900,
+          );
+        }
+      },
+    );
   }
 
   document.addEventListener(
@@ -141,8 +162,16 @@
       const button = event.target.closest(
         'button[type="submit"], input[type="submit"], button:not([type])',
       );
-      if (button?.form) handleForm(button.form);
+      if (button?.form && button.form.checkValidity()) handleForm(button.form);
     },
     true,
   );
+
+  // A login usually redirects, so ask whether this tab has a fresh offer
+  // waiting from the page that just submitted the form.
+  chrome.runtime.sendMessage({ type: "get-offer" }, (response) => {
+    if (response?.ok && response.credential) {
+      setTimeout(() => showBanner(response.credential), 350);
+    }
+  });
 })();

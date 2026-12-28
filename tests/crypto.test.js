@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createVault, generatePassword, unlockVault, validateVault } from "../src/crypto.js";
 import { hostMatches, normalizeHost } from "../src/host.js";
+import { isExpired, isOfferFor } from "../src/offer.js";
 
 test("vault round-trip keeps entries and hides plaintext", async () => {
   const entries = [
@@ -69,11 +70,27 @@ test("save-offer wiring: content script, background worker, pending card", async
   assert.equal(manifest.background.service_worker, "background.js");
   assert.deepEqual(manifest.content_scripts[0].js, ["content.js"]);
   const content = await readFile("content.js", "utf8");
-  assert.match(content, /pending-credential/);
+  assert.match(content, /offer-credential/);
+  assert.match(content, /get-offer/);
+  assert.doesNotMatch(content, /<p>\$\{credential\.username/);
   assert.match(content, /attachShadow\(\{ mode: "closed" \}\)/);
   const background = await readFile("background.js", "utf8");
   assert.match(background, /storage\.session/);
   assert.doesNotMatch(background, /storage\.local/);
   const popup = await readFile("popup.html", "utf8");
   assert.match(popup, /id="pendingSave"/);
+});
+
+test("save offer only returns to the same tab and a related host before expiry", () => {
+  const offer = {
+    site: "accounts.example.com",
+    tabId: 7,
+    expiresAt: 2_000,
+  };
+  assert.equal(isOfferFor(offer, { tabId: 7, hostname: "example.com", now: 1_000 }), true);
+  assert.equal(isOfferFor(offer, { tabId: 8, hostname: "example.com", now: 1_000 }), false);
+  assert.equal(isOfferFor(offer, { tabId: 7, hostname: "example.com.evil.test", now: 1_000 }), false);
+  assert.equal(isOfferFor(offer, { tabId: 7, hostname: "example.com", now: 2_000 }), false);
+  assert.equal(isExpired({ expiresAt: 2_000 }, 1_999), false);
+  assert.equal(isExpired({}, 1_000), true);
 });

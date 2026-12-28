@@ -6,6 +6,7 @@ import {
   validateVault,
 } from "./src/crypto.js";
 import { hostMatches, normalizeHost } from "./src/host.js";
+import { isExpired } from "./src/offer.js";
 
 const STORAGE_KEY = "heliumLocalVault";
 const $ = (id) => document.getElementById(id);
@@ -186,6 +187,11 @@ async function init() {
   state.vault = await loadStoredVault();
   const session = await chrome.storage.session.get("pendingCredential");
   state.pending = session.pendingCredential || null;
+  if (state.pending && isExpired(state.pending)) {
+    state.pending = null;
+    await chrome.storage.session.remove("pendingCredential");
+    await chrome.action.setBadgeText({ text: "" });
+  }
   show(state.vault ? "unlockView" : "setupView");
   renderPending();
   $(state.vault ? "unlockPassword" : "setupPassword").focus();
