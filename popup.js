@@ -76,15 +76,15 @@ function renderEntries() {
     const fill = document.createElement("button");
     fill.type = "button";
     fill.className = "fill";
-    fill.textContent = "Autofill";
+    fill.textContent = "Isi otomatis";
     fill.addEventListener("click", () => autofill(entry));
 
     const copy = document.createElement("button");
     copy.type = "button";
-    copy.textContent = "Copy password";
+    copy.textContent = "Salin password";
     copy.addEventListener("click", async () => {
       await navigator.clipboard.writeText(entry.password);
-      setStatus("Password tersalin. Clipboard tidak dibersihkan otomatis di versi ini.");
+      setStatus("Password berhasil disalin.");
     });
 
     const remove = document.createElement("button");
@@ -109,11 +109,11 @@ function renderEntries() {
 async function autofill(entry) {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url) {
-    setStatus("Tab aktif tidak bisa diakses.");
+    setStatus("Halaman saat ini tidak dapat diakses.");
     return;
   }
   if (!hostMatches(entry.site, tab.url)) {
-    setStatus(`Autofill ditolak: tab ini bukan ${normalizeHost(entry.site)}.`);
+    setStatus(`Pengisian otomatis ditolak: halaman ini bukan ${normalizeHost(entry.site)}.`);
     return;
   }
 
@@ -149,8 +149,8 @@ async function autofill(entry) {
   });
   setStatus(
     injection?.result
-      ? "Form login terisi. Periksa dulu sebelum menekan tombol login."
-      : "Tidak ada kolom password yang terlihat di tab ini, jadi belum ada yang terisi.",
+      ? "Formulir masuk berhasil diisi. Silakan periksa kembali sebelum masuk."
+      : "Kolom password tidak ditemukan pada halaman ini.",
   );
 }
 
@@ -163,15 +163,15 @@ async function init() {
 $("setupButton").addEventListener("click", async () => {
   const password = $("setupPassword").value;
   if (password.length < 6) return setStatus("Master password minimal 6 karakter.");
-  if (password !== $("setupPassword2").value) return setStatus("Ulangi master password belum sama.");
+  if (password !== $("setupPassword2").value) return setStatus("Master password yang dimasukkan belum sama.");
 
-  setStatus("Membuat vault terenkripsi…");
+  setStatus("Membuat vault…");
   const created = await createVault(password, []);
   state = { ...created, entries: [] };
   await chrome.storage.local.set({ [STORAGE_KEY]: state.vault });
   show("vaultView");
   renderEntries();
-  setStatus("Vault dibuat. Export backup terenkripsinya ya.");
+  setStatus("Vault berhasil dibuat. Silakan unduh file cadangan Anda.");
 });
 
 $("unlockButton").addEventListener("click", async () => {
@@ -208,7 +208,7 @@ $("addButton").addEventListener("click", async () => {
   const username = $("entryUsername").value.trim();
   const password = $("entryPassword").value;
   if (!site || !username || !password) {
-    return setStatus("Domain, username, dan password wajib diisi.");
+    return setStatus("Situs, username, dan password wajib diisi.");
   }
 
   state.entries.push({
@@ -222,7 +222,7 @@ $("addButton").addEventListener("click", async () => {
   await saveEntries();
   for (const id of ["entrySite", "entryUsername", "entryPassword", "entryNotes"]) $(id).value = "";
   renderEntries();
-  setStatus("Password tersimpan terenkripsi.");
+  setStatus("Password berhasil disimpan.");
 });
 
 $("exportButton").addEventListener("click", () => {
@@ -233,29 +233,29 @@ $("exportButton").addEventListener("click", () => {
   link.download = "helium-local-vault-backup.json";
   link.click();
   URL.revokeObjectURL(url);
-  setStatus("Backup terenkripsi terdownload. File ini tetap butuh master password.");
+  setStatus("File cadangan berhasil diunduh. Simpan file ini di tempat yang aman.");
 });
 
 $("importFile").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
-  if (!confirm("Import akan mengganti vault di browser ini. Lanjutkan?")) return;
+  if (!confirm("Impor akan mengganti vault di browser ini. Lanjutkan?")) return;
   try {
     const imported = validateVault(JSON.parse(await file.text()));
     // Prove the backup actually opens before it replaces the current vault,
     // so a wrong or corrupt file can never destroy the only copy.
-    const backupPassword = prompt("Master password backup ini (vault sekarang belum diganti):");
-    if (!backupPassword) return setStatus("Import dibatalkan, vault sekarang tidak berubah.");
+    const backupPassword = prompt("Masukkan master password file cadangan ini. Vault Anda saat ini belum diganti:");
+    if (!backupPassword) return setStatus("Impor dibatalkan. Vault Anda tidak berubah.");
     await unlockVault(backupPassword, imported);
     await chrome.storage.local.set({ [STORAGE_KEY]: imported });
     state = { key: null, salt: null, entries: [], vault: imported };
     show("unlockView");
-    setStatus("Backup terimport. Buka dengan master password backup tersebut.");
+    setStatus("Cadangan berhasil diimpor. Silakan buka dengan master password cadangan tersebut.");
   } catch {
-    setStatus("File backup tidak valid atau master password-nya salah. Vault sekarang tidak berubah.");
+    setStatus("File cadangan tidak dapat dibuka atau master password salah. Vault Anda tidak berubah.");
   } finally {
     event.target.value = "";
   }
 });
 
-init().catch(() => setStatus("Extension gagal membaca storage browser."));
+init().catch(() => setStatus("Vault tidak dapat dibaca. Silakan coba lagi."));

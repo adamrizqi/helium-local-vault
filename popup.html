@@ -7,7 +7,6 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <div class="orb" aria-hidden="true"></div>
     <main>
       <header>
         <div class="mark" aria-hidden="true">
@@ -26,65 +25,64 @@
       <p id="status" role="status" aria-live="polite"></p>
 
       <section id="setupView" class="hidden panel">
-        <h2>Vault pribadimu,<br />di perangkatmu.</h2>
+        <h2>Buat vault baru.</h2>
         <p class="hint">
-          Master password ini satu-satunya kunci. Kalau lupa, vault tidak bisa
-          dibuka lagi — simpan baik-baik dan export backup secara berkala.
+          Master password adalah satu-satunya kunci untuk membuka vault Anda.
+          Jika lupa, vault tidak dapat dibuka kembali. Simpan dengan aman dan
+          buat file cadangan secara berkala.
         </p>
         <label>Master password
-          <input id="setupPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Minimal 6 karakter, kayak PIN" />
+          <input id="setupPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Masukkan master password (minimal 6 karakter)" />
         </label>
         <label>Ulangi master password
-          <input id="setupPassword2" type="password" autocomplete="new-password" minlength="6" placeholder="Ketik sekali lagi" />
+          <input id="setupPassword2" type="password" autocomplete="new-password" minlength="6" placeholder="Masukkan kembali master password" />
         </label>
         <button id="setupButton" class="primary" type="button"><span>Buat vault</span><span class="arrow" aria-hidden="true">→</span></button>
-        <div class="chips" aria-hidden="true"><span>AES-256-GCM</span><span>Tanpa akun</span><span>Tanpa server</span></div>
       </section>
 
       <section id="unlockView" class="hidden panel">
         <h2>Buka vault.</h2>
-        <p class="hint">Satu master password, semua loginmu. Tidak ada yang meninggalkan perangkat ini.</p>
+        <p class="hint">Masukkan master password untuk membuka vault Anda.</p>
         <label>Master password
-          <input id="unlockPassword" type="password" autocomplete="current-password" placeholder="••••••••••" />
+          <input id="unlockPassword" type="password" autocomplete="current-password" placeholder="Masukkan master password" />
         </label>
         <button id="unlockButton" class="primary" type="button"><span>Buka vault</span><span class="arrow" aria-hidden="true">→</span></button>
-        <div class="chips" aria-hidden="true"><span>AES-256-GCM</span><span>Tanpa akun</span><span>Tanpa server</span></div>
       </section>
 
       <section id="vaultView" class="hidden">
         <div class="searchWrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="search" type="search" placeholder="Cari situs atau username…" />
+          <input id="search" type="search" placeholder="Cari situs atau username" />
         </div>
         <div id="entries" class="entries"></div>
 
         <details class="addCard">
           <summary><span class="plus" aria-hidden="true">+</span> Tambah password</summary>
           <label>Situs / domain
-            <input id="entrySite" type="text" placeholder="contoh.com" autocomplete="off" />
+            <input id="entrySite" type="text" placeholder="Contoh: google.com" autocomplete="off" />
           </label>
           <label>Username / email
-            <input id="entryUsername" type="text" autocomplete="off" placeholder="nama@email.com" />
+            <input id="entryUsername" type="text" autocomplete="off" placeholder="Masukkan username atau email" />
           </label>
           <label>Password
             <span class="row">
-              <input id="entryPassword" type="text" autocomplete="off" placeholder="Password kuat" />
-              <button id="generateButton" class="secondary" type="button">Generate</button>
+              <input id="entryPassword" type="text" autocomplete="off" placeholder="Masukkan password" />
+              <button id="generateButton" class="secondary" type="button">Buat otomatis</button>
             </span>
           </label>
           <label>Catatan <span class="optional">opsional</span>
-            <input id="entryNotes" type="text" autocomplete="off" />
+            <input id="entryNotes" type="text" autocomplete="off" placeholder="Tambahkan catatan bila perlu" />
           </label>
-          <button id="addButton" class="primary" type="button"><span>Simpan terenkripsi</span><span class="arrow" aria-hidden="true">→</span></button>
+          <button id="addButton" class="primary" type="button"><span>Simpan password</span><span class="arrow" aria-hidden="true">→</span></button>
         </details>
 
         <div class="row backup">
-          <button id="exportButton" class="secondary" type="button">↓&nbsp; Export backup</button>
-          <label class="fileButton secondary">↑&nbsp; Import backup
+          <button id="exportButton" class="secondary" type="button">Unduh cadangan</button>
+          <label class="fileButton secondary">Impor cadangan
             <input id="importFile" type="file" accept="application/json,.json" hidden />
           </label>
         </div>
-        <p class="foot">Terenkripsi di perangkat ini · tidak ada server</p>
+        <p class="foot">Password Anda hanya tersimpan di perangkat ini.</p>
       </section>
     </main>
     <script type="module" src="popup.js"></script>
