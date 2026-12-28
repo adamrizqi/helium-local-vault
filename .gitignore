@@ -1,0 +1,16 @@
+node_modules/
+*.log
+.DS_Store
+# Never commit a real vault or backup
+helium-local-vault-backup.json
+*vault*.json
+!manifest.json
+!package.json
+
+
+
+
+
+
+
+
