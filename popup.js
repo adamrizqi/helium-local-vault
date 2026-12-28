@@ -162,7 +162,7 @@ async function init() {
 
 $("setupButton").addEventListener("click", async () => {
   const password = $("setupPassword").value;
-  if (password.length < 10) return setStatus("Master password minimal 10 karakter.");
+  if (password.length < 6) return setStatus("Master password minimal 6 karakter.");
   if (password !== $("setupPassword2").value) return setStatus("Ulangi master password belum sama.");
 
   setStatus("Membuat vault terenkripsi…");
