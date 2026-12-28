@@ -75,7 +75,8 @@ h1 { font-size: 16px; font-weight: 650; letter-spacing: -.02em; margin: 0; line-
 .badge {
   font-size: 11px; font-weight: 600; color: var(--muted);
   border: 1px solid var(--line-strong); border-radius: 999px;
-  padding: 4px 9px; background: var(--surface);
+  padding: 5px 9px; background: var(--surface); line-height: 1;
+  display: inline-flex; align-items: center;
 }
 .iconButton {
   width: 34px; height: 34px; flex: none;
@@ -197,7 +198,7 @@ input:focus {
 .avatar {
   width: 40px; height: 40px; flex: none;
   display: grid; place-items: center;
-  border-radius: 13px; font-size: 16px; font-weight: 700;
+  border-radius: 13px; font-size: 16px; font-weight: 700; line-height: 1;
   color: var(--ink); background: var(--bg);
   border: 1px solid var(--line-strong);
 }
@@ -212,8 +213,9 @@ input:focus {
 }
 .entry .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .entry button {
-  font: inherit; font-size: 12px; font-weight: 620;
-  padding: 7px 12px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 620; line-height: 1;
+  min-height: 30px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink);
   transition: transform .16s ease, background .16s ease, color .16s ease;
 }
