@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Helium Local Vault</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="mark" aria-hidden="true">🔐</div>
+        <div>
+          <h1>Local Vault</h1>
+          <p>Password tersimpan lokal &amp; terenkripsi</p>
+        </div>
+        <button id="lockButton" class="ghost hidden" type="button">Kunci</button>
+      </header>
+
+      <p id="status" role="status" aria-live="polite"></p>
+
+      <section id="setupView" class="hidden">
+        <h2>Buat vault baru</h2>
+        <p class="hint">
+          Master password ini satu-satunya kunci. Kalau lupa, vault tidak bisa
+          dibuka lagi. Simpan baik-baik dan export backup terenkripsi secara berkala.
+        </p>
+        <label>Master password
+          <input id="setupPassword" type="password" autocomplete="new-password" minlength="10" />
+        </label>
+        <label>Ulangi master password
+          <input id="setupPassword2" type="password" autocomplete="new-password" minlength="10" />
+        </label>
+        <button id="setupButton" class="primary" type="button">Buat vault</button>
+      </section>
+
+      <section id="unlockView" class="hidden">
+        <h2>Buka vault</h2>
+        <label>Master password
+          <input id="unlockPassword" type="password" autocomplete="current-password" />
+        </label>
+        <button id="unlockButton" class="primary" type="button">Buka</button>
+      </section>
+
+      <section id="vaultView" class="hidden">
+        <input id="search" type="search" placeholder="Cari situs atau username…" />
+        <div id="entries" class="entries"></div>
+
+        <details>
+          <summary>Tambah password</summary>
+          <label>Situs / domain
+            <input id="entrySite" type="text" placeholder="contoh.com" autocomplete="off" />
+          </label>
+          <label>Username / email
+            <input id="entryUsername" type="text" autocomplete="off" />
+          </label>
+          <label>Password
+            <span class="row">
+              <input id="entryPassword" type="text" autocomplete="off" />
+              <button id="generateButton" type="button">Generate</button>
+            </span>
+          </label>
+          <label>Catatan (opsional)
+            <input id="entryNotes" type="text" autocomplete="off" />
+          </label>
+          <button id="addButton" class="primary" type="button">Simpan terenkripsi</button>
+        </details>
+
+        <div class="row backup">
+          <button id="exportButton" type="button">Export backup</button>
+          <label class="fileButton">Import backup
+            <input id="importFile" type="file" accept="application/json,.json" hidden />
+          </label>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

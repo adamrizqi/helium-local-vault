@@ -1,0 +1,74 @@
+# Helium Local Vault
+
+A local, encrypted password-manager extension for [Helium](https://helium.computer/)
+and other Chromium browsers.
+
+Helium intentionally ships without a built-in password manager and recommends
+using a dedicated one through an extension. This project is a small, auditable
+answer to that gap: **no account, no server, and no sync** — the vault lives
+encrypted on your own device and opens only with your master password.
+
+> ⚠️ **Early-stage project.** This is a learning/portfolio project and has not
+> had an independent security audit. Review the code, keep an encrypted backup,
+> and do not make it the only copy of passwords you cannot afford to lose.
+
+## Features (v0.1)
+
+- Create a vault protected by a master password
+- AES-256-GCM encryption with a PBKDF2-HMAC-SHA-256 derived key (600,000 iterations)
+- Add, search, copy, and delete logins
+- Strong password generator (rejection sampling, no modulo bias)
+- Autofill that only runs on the saved host or its subdomains —
+  look-alike domains such as `example.com.evil.test` are rejected
+- Export/import an encrypted backup file (the backup still needs the master password)
+- Works in Helium and other Chromium browsers (Manifest V3)
+
+## Install in Helium (developer mode)
+
+1. Clone this repository.
+2. Open `helium://extensions` (or `chrome://extensions` in another Chromium browser).
+3. Enable **Developer mode**.
+4. Choose **Load unpacked** and select this folder.
+5. Pin **Helium Local Vault**, open it, and create your vault.
+
+## How it works
+
+```text
+master password ──PBKDF2-HMAC-SHA-256 (600k, random salt)──▶ AES-256 key
+vault JSON ──AES-256-GCM (random IV per save)──▶ chrome.storage.local
+```
+
+The master password and the derived key are never stored. Closing the popup
+drops the key from memory, so the vault must be unlocked again next time.
+
+## Development
+
+No build step and no dependencies. The extension is plain HTML/CSS/JS.
+
+```bash
+npm test        # crypto + host-matching tests (Node's built-in runner)
+npm run check   # syntax + manifest sanity check
+```
+
+## Roadmap
+
+- [ ] Detect login forms and offer to save new credentials
+- [ ] TOTP (2FA) codes in the same vault
+- [ ] Secure notes and cards
+- [ ] Breach check with k-anonymity (only a hash prefix leaves the device)
+- [ ] Optional end-to-end encrypted sync
+- [ ] Passkey support research
+
+## Security notes
+
+- There is **no password recovery**. A forgotten master password means a
+  permanently locked vault — by design.
+- Export an encrypted backup regularly; uninstalling the extension or clearing
+  browser data can delete the local vault.
+- Autofill checks the tab's host against the saved host before filling, and
+  never submits the form for you.
+- Found a security issue? Please open an issue without including real passwords.
+
+## License
+
+MIT © Adam Rizqi Firdausi

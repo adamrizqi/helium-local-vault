@@ -1,0 +1,12 @@
+{
+  "description": "Local encrypted password manager extension for Helium and other Chromium browsers",
+  "license": "MIT",
+  "name": "helium-local-vault",
+  "private": true,
+  "scripts": {
+    "check": "node --check popup.js && node --check src/crypto.js && node --check src/host.js && node -e \"JSON.parse(require('fs').readFileSync('manifest.json','utf8'))\"",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
