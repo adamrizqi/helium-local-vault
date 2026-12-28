@@ -12,7 +12,7 @@ encrypted on your own device and opens only with your master password.
 > had an independent security audit. Review the code, keep an encrypted backup,
 > and do not make it the only copy of passwords you cannot afford to lose.
 
-## Features (v0.1)
+## Features (v0.2)
 
 - Create a vault protected by a master password
 - AES-256-GCM encryption with a PBKDF2-HMAC-SHA-256 derived key (600,000 iterations)
@@ -20,6 +20,10 @@ encrypted on your own device and opens only with your master password.
 - Strong password generator (rejection sampling, no modulo bias)
 - Autofill that only runs on the saved host or its subdomains —
   look-alike domains such as `example.com.evil.test` are rejected
+- Save offer after you submit a login form: a small card asks whether to
+  save the password, then you confirm inside the popup after unlocking.
+  The pending credential lives only in session storage until you confirm
+  or dismiss it, and never leaves the browser
 - Export/import an encrypted backup file (the backup still needs the master password)
 - Works in Helium and other Chromium browsers (Manifest V3)
 
@@ -52,7 +56,6 @@ npm run check   # syntax + manifest sanity check
 
 ## Roadmap
 
-- [ ] Detect login forms and offer to save new credentials
 - [ ] TOTP (2FA) codes in the same vault
 - [ ] Secure notes and cards
 - [ ] Breach check with k-anonymity (only a hash prefix leaves the device)

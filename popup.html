@@ -24,6 +24,16 @@
 
       <p id="status" role="status" aria-live="polite"></p>
 
+
+      <section id="pendingView" class="pending hidden">
+        <strong id="pendingTitle">Simpan password ini?</strong>
+        <p id="pendingDetail"></p>
+        <div class="row">
+          <button id="pendingDismiss" class="secondary" type="button">Abaikan</button>
+          <button id="pendingSave" class="secondary pendingSave" type="button">Simpan</button>
+        </div>
+      </section>
+
       <section id="setupView" class="hidden panel">
         <h2>Buat vault baru.</h2>
         <p class="hint">

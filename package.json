@@ -4,7 +4,7 @@
   "name": "helium-local-vault",
   "private": true,
   "scripts": {
-    "check": "node --check popup.js && node --check src/crypto.js && node --check src/host.js && node -e \"JSON.parse(require('fs').readFileSync('manifest.json','utf8'))\"",
+    "check": "node --check popup.js && node --check content.js && node --check background.js && node --check src/crypto.js && node --check src/host.js && node -e \"JSON.parse(require('fs').readFileSync('manifest.json','utf8'))\"",
     "test": "node --test \"tests/*.test.js\""
   },
   "type": "module",

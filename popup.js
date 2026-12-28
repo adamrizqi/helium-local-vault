@@ -10,7 +10,7 @@ import { hostMatches, normalizeHost } from "./src/host.js";
 const STORAGE_KEY = "heliumLocalVault";
 const $ = (id) => document.getElementById(id);
 
-let state = { key: null, salt: null, entries: [], vault: null };
+let state = { key: null, salt: null, entries: [], vault: null, pending: null };
 
 function setStatus(message = "") {
   $("status").textContent = message;
@@ -154,11 +154,73 @@ async function autofill(entry) {
   );
 }
 
+async function clearPending() {
+  state.pending = null;
+  await chrome.storage.session.remove("pendingCredential");
+  await chrome.action.setBadgeText({ text: "" });
+  renderPending();
+}
+
+function renderPending() {
+  const pending = state.pending;
+  $("pendingView").classList.toggle("hidden", !pending);
+  if (!pending) return;
+  const existing = state.key
+    ? state.entries.find(
+        (entry) =>
+          normalizeHost(entry.site) === normalizeHost(pending.site) &&
+          entry.username === pending.username,
+      )
+    : null;
+  $("pendingTitle").textContent = existing
+    ? `Perbarui password ${pending.site}?`
+    : `Simpan password ${pending.site}?`;
+  $("pendingDetail").textContent = state.key
+    ? pending.username || "Akun yang baru saja Anda gunakan."
+    : `${pending.username || "Akun yang baru saja Anda gunakan."} Buka vault Anda terlebih dahulu untuk menyimpannya.`;
+  $("pendingSave").disabled = !state.key;
+  $("pendingSave").textContent = existing ? "Perbarui" : "Simpan";
+}
+
 async function init() {
   state.vault = await loadStoredVault();
+  const session = await chrome.storage.session.get("pendingCredential");
+  state.pending = session.pendingCredential || null;
   show(state.vault ? "unlockView" : "setupView");
+  renderPending();
   $(state.vault ? "unlockPassword" : "setupPassword").focus();
 }
+
+$("pendingDismiss").addEventListener("click", clearPending);
+$("pendingSave").addEventListener("click", async () => {
+  const pending = state.pending;
+  if (!pending || !state.key) return;
+  const existing = state.entries.find(
+    (entry) =>
+      normalizeHost(entry.site) === normalizeHost(pending.site) &&
+      entry.username === pending.username,
+  );
+  if (existing) {
+    existing.password = pending.password;
+  } else {
+    state.entries.push({
+      id: crypto.randomUUID(),
+      site: normalizeHost(pending.site),
+      username: pending.username,
+      password: pending.password,
+      notes: "",
+      createdAt: new Date().toISOString(),
+    });
+  }
+  await saveEntries();
+  await clearPending();
+  renderEntries();
+  setStatus(
+    existing
+      ? `Password ${pending.site} berhasil diperbarui.`
+      : `Password ${pending.site} berhasil disimpan.`,
+  );
+});
 
 $("setupButton").addEventListener("click", async () => {
   const password = $("setupPassword").value;
@@ -167,10 +229,11 @@ $("setupButton").addEventListener("click", async () => {
 
   setStatus("Membuat vault…");
   const created = await createVault(password, []);
-  state = { ...created, entries: [] };
+  state = { ...created, entries: [], pending: state.pending };
   await chrome.storage.local.set({ [STORAGE_KEY]: state.vault });
   show("vaultView");
   renderEntries();
+  renderPending();
   setStatus("Vault berhasil dibuat. Silakan unduh file cadangan Anda.");
 });
 
@@ -182,6 +245,7 @@ $("unlockButton").addEventListener("click", async () => {
     $("unlockPassword").value = "";
     show("vaultView");
     renderEntries();
+    renderPending();
     setStatus("");
   } catch {
     setStatus("Master password salah atau vault rusak.");
@@ -193,8 +257,9 @@ $("unlockPassword").addEventListener("keydown", (event) => {
 });
 
 $("lockButton").addEventListener("click", () => {
-  state = { key: null, salt: null, entries: [], vault: state.vault };
+  state = { ...state, key: null, salt: null, entries: [] };
   show("unlockView");
+  renderPending();
   setStatus("Vault terkunci.");
 });
 

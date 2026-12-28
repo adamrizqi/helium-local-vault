@@ -62,3 +62,18 @@ test("trailing-dot hosts still match for autofill", () => {
   assert.equal(normalizeHost("example.com."), "example.com");
   assert.equal(hostMatches("example.com", "https://example.com./login"), true);
 });
+
+test("save-offer wiring: content script, background worker, pending card", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const manifest = JSON.parse(await readFile("manifest.json", "utf8"));
+  assert.equal(manifest.background.service_worker, "background.js");
+  assert.deepEqual(manifest.content_scripts[0].js, ["content.js"]);
+  const content = await readFile("content.js", "utf8");
+  assert.match(content, /pending-credential/);
+  assert.match(content, /attachShadow\(\{ mode: "closed" \}\)/);
+  const background = await readFile("background.js", "utf8");
+  assert.match(background, /storage\.session/);
+  assert.doesNotMatch(background, /storage\.local/);
+  const popup = await readFile("popup.html", "utf8");
+  assert.match(popup, /id="pendingSave"/);
+});
