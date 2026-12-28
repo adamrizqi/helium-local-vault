@@ -3,6 +3,7 @@ import {
   encryptEntries,
   generatePassword,
   unlockVault,
+  validateVault,
 } from "./src/crypto.js";
 import { hostMatches, normalizeHost } from "./src/host.js";
 
@@ -104,7 +105,7 @@ async function autofill(entry) {
     return;
   }
 
-  await chrome.scripting.executeScript({
+  const [injection] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     args: [entry.username, entry.password],
     func: (username, password) => {
@@ -134,7 +135,11 @@ async function autofill(entry) {
       return true;
     },
   });
-  setStatus("Form login terisi. Periksa dulu sebelum menekan tombol login.");
+  setStatus(
+    injection?.result
+      ? "Form login terisi. Periksa dulu sebelum menekan tombol login."
+      : "Tidak ada kolom password yang terlihat di tab ini, jadi belum ada yang terisi.",
+  );
 }
 
 async function init() {
@@ -224,14 +229,18 @@ $("importFile").addEventListener("change", async (event) => {
   if (!file) return;
   if (!confirm("Import akan mengganti vault di browser ini. Lanjutkan?")) return;
   try {
-    const imported = JSON.parse(await file.text());
-    if (imported.version !== 1 || !imported.ciphertext) throw new Error("invalid");
+    const imported = validateVault(JSON.parse(await file.text()));
+    // Prove the backup actually opens before it replaces the current vault,
+    // so a wrong or corrupt file can never destroy the only copy.
+    const backupPassword = prompt("Master password backup ini (vault sekarang belum diganti):");
+    if (!backupPassword) return setStatus("Import dibatalkan, vault sekarang tidak berubah.");
+    await unlockVault(backupPassword, imported);
     await chrome.storage.local.set({ [STORAGE_KEY]: imported });
     state = { key: null, salt: null, entries: [], vault: imported };
     show("unlockView");
     setStatus("Backup terimport. Buka dengan master password backup tersebut.");
   } catch {
-    setStatus("File backup tidak valid.");
+    setStatus("File backup tidak valid atau master password-nya salah. Vault sekarang tidak berubah.");
   } finally {
     event.target.value = "";
   }

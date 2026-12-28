@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createVault, generatePassword, unlockVault } from "../src/crypto.js";
+import { createVault, generatePassword, unlockVault, validateVault } from "../src/crypto.js";
 import { hostMatches, normalizeHost } from "../src/host.js";
 
 test("vault round-trip keeps entries and hides plaintext", async () => {
@@ -36,4 +36,29 @@ test("autofill host matching rejects look-alike domains", () => {
   assert.equal(hostMatches("example.com", "https://accounts.example.com/login"), true);
   assert.equal(hostMatches("example.com", "https://example.com.evil.test/login"), false);
   assert.equal(hostMatches("example.com", "https://evil-example.com/login"), false);
+});
+
+test("backup validation rejects absurd KDF iterations before deriving", async () => {
+  const { vault } = await createVault("master-password-panjang", []);
+  const hostile = structuredClone(vault);
+  hostile.kdf.iterations = 999_999_999;
+  assert.throws(() => validateVault(hostile));
+  await assert.rejects(() => unlockVault("master-password-panjang", hostile));
+  const weakened = structuredClone(vault);
+  weakened.kdf.iterations = 1;
+  assert.throws(() => validateVault(weakened));
+});
+
+test("backup validation rejects malformed shapes", async () => {
+  const { vault } = await createVault("master-password-panjang", []);
+  assert.throws(() => validateVault({ version: 1, ciphertext: "AAAA" }));
+  const badIv = structuredClone(vault);
+  badIv.cipher.iv = "AAAA";
+  assert.throws(() => validateVault(badIv));
+  assert.equal(validateVault(vault), vault);
+});
+
+test("trailing-dot hosts still match for autofill", () => {
+  assert.equal(normalizeHost("example.com."), "example.com");
+  assert.equal(hostMatches("example.com", "https://example.com./login"), true);
 });

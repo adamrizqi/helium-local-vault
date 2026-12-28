@@ -63,8 +63,42 @@ export async function encryptEntries(key, salt, entries, iterations = KDF_ITERAT
   };
 }
 
-export async function unlockVault(masterPassword, vault) {
+const MIN_KDF_ITERATIONS = 100_000;
+const MAX_KDF_ITERATIONS = 2_000_000;
+
+// A backup file is untrusted input: check its shape and bounds before it is
+// allowed to replace the stored vault or drive key derivation. In particular
+// a huge iteration count would otherwise hang unlock for a very long time.
+export function validateVault(vault) {
   if (!vault || vault.version !== 1) throw new Error("Format vault tidak dikenal");
+  const { kdf, cipher, ciphertext } = vault;
+  if (kdf?.name !== "PBKDF2" || kdf?.hash !== "SHA-256") {
+    throw new Error("Format vault tidak dikenal");
+  }
+  if (
+    !Number.isInteger(kdf.iterations) ||
+    kdf.iterations < MIN_KDF_ITERATIONS ||
+    kdf.iterations > MAX_KDF_ITERATIONS
+  ) {
+    throw new Error("Parameter vault di luar batas aman");
+  }
+  if (cipher?.name !== "AES-GCM") throw new Error("Format vault tidak dikenal");
+  let salt; let iv; let body;
+  try {
+    salt = base64ToBytes(kdf.salt);
+    iv = base64ToBytes(cipher.iv);
+    body = base64ToBytes(ciphertext);
+  } catch {
+    throw new Error("Format vault tidak dikenal");
+  }
+  if (salt.length < 16 || salt.length > 64 || iv.length !== 12 || body.length === 0) {
+    throw new Error("Format vault tidak dikenal");
+  }
+  return vault;
+}
+
+export async function unlockVault(masterPassword, vault) {
+  validateVault(vault);
   const salt = base64ToBytes(vault.kdf.salt);
   const key = await deriveKey(masterPassword, salt, vault.kdf.iterations);
   const plaintext = await crypto.subtle.decrypt(

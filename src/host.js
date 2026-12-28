@@ -5,7 +5,7 @@ export function normalizeHost(value) {
   const raw = String(value || "").trim().toLowerCase();
   if (!raw) return "";
   try {
-    return new URL(raw.includes("://") ? raw : `https://${raw}`).hostname;
+    return new URL(raw.includes("://") ? raw : `https://${raw}`).hostname.replace(/\.$/, "");
   } catch {
     return "";
   }
