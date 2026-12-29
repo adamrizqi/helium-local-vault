@@ -107,7 +107,12 @@
       chrome.runtime.sendMessage({ type: "accept-offer" }, (response) => {
         const text = root.querySelector("p");
         const title = root.querySelector("strong");
-        if (response?.ok) {
+        if (response?.ok && response.saved) {
+          title.textContent = response.updated
+            ? "Password berhasil diperbarui."
+            : "Password berhasil disimpan.";
+          text.textContent = "Tersimpan hanya di perangkat Anda.";
+        } else if (response?.ok) {
           title.textContent = "Hampir selesai.";
           text.textContent =
             "Klik ikon Local Vault di bilah browser untuk menyelesaikan penyimpanan.";
@@ -230,6 +235,150 @@
     },
     true,
   );
+
+
+  // Inline autofill, like a browser password manager: when auto-unlock
+  // is on and a saved account matches this host, offer it on the login
+  // page itself. One click fills the form; nothing is filled silently.
+  let autofillDismissed = false;
+  let autofillHost = null;
+  let autofillAccounts = null;
+
+  function emptyPasswordField() {
+    return [...document.querySelectorAll('input[type="password"]')].find(
+      (el) => visible(el) && !el.value,
+    );
+  }
+
+  function setFieldValue(el, value) {
+    if (!el) return;
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set;
+    if (setter) setter.call(el, value);
+    else el.value = value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function removeAutofillCard() {
+    autofillHost?.remove();
+    autofillHost = null;
+  }
+
+  function fillWith(account) {
+    chrome.runtime.sendMessage(
+      { type: "fill-account", id: account.id },
+      (response) => {
+        if (!response?.ok) return;
+        const passwordField =
+          [...document.querySelectorAll('input[type="password"]')].find(visible);
+        if (!passwordField) return;
+        const container = passwordField.form || containerFor(passwordField);
+        const inputs = [...container.querySelectorAll("input")].filter(visible);
+        const usernameField =
+          inputs.find((el) =>
+            /user|email|login/i.test(`${el.name} ${el.id} ${el.autocomplete}`),
+          ) || inputs[inputs.indexOf(passwordField) - 1];
+        setFieldValue(usernameField, response.username);
+        setFieldValue(passwordField, response.password);
+        autofillDismissed = true;
+        removeAutofillCard();
+        passwordField.focus();
+      },
+    );
+  }
+
+  function showAutofillCard(accounts) {
+    if (autofillHost || bannerHost || autofillDismissed) return;
+    autofillHost = document.createElement("div");
+    autofillHost.style.cssText =
+      "position:fixed;top:16px;right:16px;z-index:2147483647;";
+    const root = autofillHost.attachShadow({ mode: "closed" });
+    root.innerHTML = `
+      <style>
+        .card{width:320px;box-sizing:border-box;background:#fff;color:#111114;
+          border:1px solid rgba(17,17,20,.12);border-radius:18px;padding:16px;
+          font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+          box-shadow:0 16px 40px -16px rgba(17,17,20,.35)}
+        .row{display:flex;gap:10px;align-items:flex-start}
+        .mark{width:34px;height:34px;flex:none;border-radius:10px;background:#111114;
+          color:#fff;display:grid;place-items:center}
+        .mark svg{width:18px;height:18px}
+        strong{display:block;font-size:14.5px;letter-spacing:-.01em}
+        p{margin:2px 0 0;color:#55555e;font-size:13px}
+        .accounts{display:grid;gap:8px;margin-top:14px}
+        button{cursor:pointer;font:600 13.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+          display:inline-flex;align-items:center;justify-content:center;min-height:38px;border-radius:999px}
+        .account{background:#111114;color:#fff;border:1px solid #111114;padding:0 16px;
+          justify-content:flex-start;overflow-wrap:anywhere}
+        .later{background:#fff;color:#111114;border:1px solid rgba(17,17,20,.2)}
+        @media (prefers-color-scheme:dark){
+          .card{background:#17171c;color:#f5f5f7;border-color:rgba(255,255,255,.14)}
+          p{color:#a1a1aa}.later{background:#17171c;color:#f5f5f7;border-color:rgba(255,255,255,.25)}
+          .account{background:#f5f5f7;color:#111114;border-color:#f5f5f7}}
+      </style>
+      <div class="card" role="dialog" aria-label="Isi otomatis">
+        <div class="row">
+          <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+          <div>
+            <strong></strong>
+            <p>Pilih akun untuk mengisi formulir masuk.</p>
+          </div>
+        </div>
+        <div class="accounts"></div>
+      </div>`;
+    root.querySelector("strong").textContent =
+      `Isi otomatis untuk ${location.hostname}?`;
+    const list = root.querySelector(".accounts");
+    for (const account of accounts) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "account";
+      button.textContent = account.username || account.site;
+      button.addEventListener("click", () => fillWith(account));
+      list.append(button);
+    }
+    const later = document.createElement("button");
+    later.type = "button";
+    later.className = "later";
+    later.textContent = "Nanti";
+    later.addEventListener("click", () => {
+      autofillDismissed = true;
+      removeAutofillCard();
+    });
+    list.append(later);
+    document.documentElement.append(autofillHost);
+  }
+
+  function maybeShowAutofill() {
+    if (autofillDismissed || autofillHost || bannerHost) return;
+    if (autofillAccounts && !autofillAccounts.length) return;
+    if (!emptyPasswordField()) return;
+    if (autofillAccounts) {
+      if (autofillAccounts.length) showAutofillCard(autofillAccounts);
+      return;
+    }
+    chrome.runtime.sendMessage({ type: "get-autofill" }, (response) => {
+      autofillAccounts = response?.ok ? response.accounts : [];
+      if (autofillAccounts.length && emptyPasswordField()) {
+        showAutofillCard(autofillAccounts);
+      }
+    });
+  }
+
+  document.addEventListener("focusin", (event) => {
+    if (event.target.matches?.('input[type="password"], input[type="email"], input[type="text"]')) {
+      maybeShowAutofill();
+    }
+  });
+  // Login forms often appear later (modals, SPA routes).
+  new MutationObserver(() => maybeShowAutofill()).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+  setTimeout(maybeShowAutofill, 600);
 
   // A login usually redirects, so ask whether this tab has a fresh offer
   // waiting from the page that just submitted the form.

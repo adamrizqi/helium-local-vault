@@ -23,7 +23,7 @@
     "activeTab",
     "scripting"
   ],
-  "version": "0.2.2",
+  "version": "0.3.0",
   "background": {
     "service_worker": "background.js",
     "type": "module"

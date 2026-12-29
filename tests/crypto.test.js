@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createVault, generatePassword, unlockVault, validateVault } from "../src/crypto.js";
+import {
+  createVault,
+  decryptVault,
+  exportVaultKey,
+  generatePassword,
+  importVaultKey,
+  unlockVault,
+  validateVault,
+} from "../src/crypto.js";
+import { isAlreadySaved, matchingEntries } from "../src/autofill.js";
 import { hostMatches, normalizeHost } from "../src/host.js";
 import { isExpired, isOfferFor } from "../src/offer.js";
 
@@ -81,9 +90,13 @@ test("save-offer wiring: content script, background worker, pending card", async
   assert.match(content, /bannerHost === host/);
   const background = await readFile("background.js", "utf8");
   assert.match(background, /storage\.session/);
-  assert.doesNotMatch(background, /storage\.local/);
+  assert.match(background, /get-autofill/);
+  assert.match(background, /fill-account/);
+  assert.match(content, /get-autofill/);
+  assert.match(content, /fill-account/);
   const popup = await readFile("popup.html", "utf8");
   assert.match(popup, /id="pendingSave"/);
+  assert.match(popup, /id="autoUnlockToggle"/);
 });
 
 test("save offer only returns to the same tab and a related host before expiry", () => {
@@ -98,4 +111,35 @@ test("save offer only returns to the same tab and a related host before expiry",
   assert.equal(isOfferFor(offer, { tabId: 7, hostname: "example.com", now: 2_000 }), false);
   assert.equal(isExpired({ expiresAt: 2_000 }, 1_999), false);
   assert.equal(isExpired({}, 1_000), true);
+});
+
+test("auto-unlock key opens the vault without the master password", async () => {
+  const entries = [
+    { id: "1", site: "tiktok.com", username: "adam", password: "rahasia-123" },
+  ];
+  const { key, vault } = await createVault("master-password-panjang", entries);
+  const restored = await importVaultKey(await exportVaultKey(key));
+  const opened = await decryptVault(restored, vault);
+  assert.deepEqual(opened.entries, entries);
+  await assert.rejects(() => importVaultKey("AAAA"));
+});
+
+test("inline autofill only offers accounts for the matching host", () => {
+  const entries = [
+    { id: "1", site: "tiktok.com", username: "adam", password: "a" },
+    { id: "2", site: "google.com", username: "adam", password: "b" },
+  ];
+  assert.deepEqual(
+    matchingEntries(entries, "www.tiktok.com").map((entry) => entry.id),
+    ["1"],
+  );
+  assert.deepEqual(matchingEntries(entries, "tiktok.com.evil.test"), []);
+  assert.equal(
+    isAlreadySaved(entries, { site: "tiktok.com", username: "adam", password: "a" }),
+    true,
+  );
+  assert.equal(
+    isAlreadySaved(entries, { site: "tiktok.com", username: "adam", password: "baru" }),
+    false,
+  );
 });

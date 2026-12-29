@@ -32,7 +32,7 @@ export async function deriveKey(masterPassword, salt, iterations = KDF_ITERATION
     { name: "PBKDF2", hash: "SHA-256", salt, iterations },
     material,
     { name: "AES-GCM", length: 256 },
-    false,
+    true,
     ["encrypt", "decrypt"],
   );
 }
@@ -97,10 +97,8 @@ export function validateVault(vault) {
   return vault;
 }
 
-export async function unlockVault(masterPassword, vault) {
+export async function decryptVault(key, vault) {
   validateVault(vault);
-  const salt = base64ToBytes(vault.kdf.salt);
-  const key = await deriveKey(masterPassword, salt, vault.kdf.iterations);
   const plaintext = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: base64ToBytes(vault.cipher.iv) },
     key,
@@ -108,7 +106,31 @@ export async function unlockVault(masterPassword, vault) {
   );
   const data = JSON.parse(decoder.decode(plaintext));
   if (!Array.isArray(data.entries)) throw new Error("Isi vault rusak");
-  return { key, salt, entries: data.entries };
+  return { key, salt: base64ToBytes(vault.kdf.salt), entries: data.entries };
+}
+
+export async function unlockVault(masterPassword, vault) {
+  validateVault(vault);
+  const salt = base64ToBytes(vault.kdf.salt);
+  const key = await deriveKey(masterPassword, salt, vault.kdf.iterations);
+  return decryptVault(key, vault);
+}
+
+// Optional auto-unlock: the user may store the derived key in this
+// browser profile so the vault opens without the master password, like
+// a browser password manager with verification turned off. The backup
+// file never contains this key and still needs the master password.
+export async function exportVaultKey(key) {
+  return bytesToBase64(new Uint8Array(await crypto.subtle.exportKey("raw", key)));
+}
+
+export async function importVaultKey(base64) {
+  const bytes = base64ToBytes(base64);
+  if (bytes.length !== 32) throw new Error("Kunci tidak dikenal");
+  return crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, true, [
+    "encrypt",
+    "decrypt",
+  ]);
 }
 
 const PASSWORD_CHARS =

@@ -86,6 +86,14 @@
           <button id="addButton" class="primary" type="button"><span>Simpan password</span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15"/><path d="m13 6 6 6-6 6"/></svg></span></button>
         </details>
 
+        <label class="toggleRow">
+          <span class="toggleText">
+            <strong>Buka otomatis tanpa master password</strong>
+            <small>Vault terbuka sendiri dan akun ditawarkan langsung di halaman masuk, seperti pengelola password bawaan browser. Siapa pun yang dapat membuka browser ini dapat menggunakan password Anda. File cadangan tetap memerlukan master password.</small>
+          </span>
+          <input id="autoUnlockToggle" type="checkbox" />
+        </label>
+
         <div class="row backup">
           <button id="exportButton" class="secondary" type="button">Unduh cadangan</button>
           <label class="fileButton secondary">Impor cadangan

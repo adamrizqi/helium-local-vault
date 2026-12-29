@@ -1,7 +1,10 @@
 import {
   createVault,
+  decryptVault,
   encryptEntries,
+  exportVaultKey,
   generatePassword,
+  importVaultKey,
   unlockVault,
   validateVault,
 } from "./src/crypto.js";
@@ -9,6 +12,7 @@ import { hostMatches, normalizeHost } from "./src/host.js";
 import { isExpired } from "./src/offer.js";
 
 const STORAGE_KEY = "heliumLocalVault";
+const AUTO_UNLOCK_KEY = "autoUnlockKey";
 const $ = (id) => document.getElementById(id);
 
 let state = { key: null, salt: null, entries: [], vault: null, pending: null };
@@ -192,6 +196,22 @@ async function init() {
     await chrome.storage.session.remove("pendingCredential");
     await chrome.action.setBadgeText({ text: "" });
   }
+  const auto = await chrome.storage.local.get(AUTO_UNLOCK_KEY);
+  $("autoUnlockToggle").checked = Boolean(auto[AUTO_UNLOCK_KEY]);
+  if (state.vault && auto[AUTO_UNLOCK_KEY]) {
+    try {
+      const key = await importVaultKey(auto[AUTO_UNLOCK_KEY]);
+      const unlocked = await decryptVault(key, state.vault);
+      state = { ...state, ...unlocked };
+      show("vaultView");
+      renderEntries();
+      renderPending();
+      return;
+    } catch {
+      await chrome.storage.local.remove(AUTO_UNLOCK_KEY);
+      $("autoUnlockToggle").checked = false;
+    }
+  }
   show(state.vault ? "unlockView" : "setupView");
   renderPending();
   $(state.vault ? "unlockPassword" : "setupPassword").focus();
@@ -269,6 +289,19 @@ $("lockButton").addEventListener("click", () => {
   setStatus("Vault terkunci.");
 });
 
+$("autoUnlockToggle").addEventListener("change", async (event) => {
+  if (!state.key) return;
+  if (event.target.checked) {
+    await chrome.storage.local.set({
+      [AUTO_UNLOCK_KEY]: await exportVaultKey(state.key),
+    });
+    setStatus("Buka otomatis aktif. Vault akan terbuka tanpa master password di browser ini.");
+  } else {
+    await chrome.storage.local.remove(AUTO_UNLOCK_KEY);
+    setStatus("Buka otomatis nonaktif. Master password akan diminta kembali.");
+  }
+});
+
 $("search").addEventListener("input", renderEntries);
 $("generateButton").addEventListener("click", () => {
   $("entryPassword").value = generatePassword(20);
@@ -319,7 +352,9 @@ $("importFile").addEventListener("change", async (event) => {
     if (!backupPassword) return setStatus("Impor dibatalkan. Vault Anda tidak berubah.");
     await unlockVault(backupPassword, imported);
     await chrome.storage.local.set({ [STORAGE_KEY]: imported });
-    state = { key: null, salt: null, entries: [], vault: imported };
+    await chrome.storage.local.remove(AUTO_UNLOCK_KEY);
+    $("autoUnlockToggle").checked = false;
+    state = { key: null, salt: null, entries: [], vault: imported, pending: state.pending };
     show("unlockView");
     setStatus("Cadangan berhasil diimpor. Silakan buka dengan master password cadangan tersebut.");
   } catch {

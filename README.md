@@ -14,7 +14,7 @@ encrypted on your own device and opens only with your master password.
 > had an independent security audit. Review the code, keep an encrypted backup,
 > and do not make it the only copy of passwords you cannot afford to lose.
 
-## Features (v0.2)
+## Features (v0.3)
 
 - Create a vault protected by a master password
 - AES-256-GCM encryption with a PBKDF2-HMAC-SHA-256 derived key (600,000 iterations)
@@ -27,6 +27,13 @@ encrypted on your own device and opens only with your master password.
   you confirm inside the popup after unlocking. The offer lives only in
   session storage for up to two minutes (ten once accepted), and the
   credential never leaves the browser
+- Optional auto-unlock (off by default): store the vault key in this browser
+  profile so the vault opens without the master password, saved accounts are
+  offered directly on matching login pages for one-click filling, and the
+  save offer completes without opening the popup. Anyone who can open this
+  browser can then use your passwords, like a browser password manager with
+  verification turned off. The backup file never contains the stored key and
+  still needs the master password
 - Export/import an encrypted backup file (the backup still needs the master password)
 - Works in Helium and other Chromium browsers (Manifest V3)
 

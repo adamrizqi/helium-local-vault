@@ -2,6 +2,13 @@
 // save offer can survive the redirect that usually follows a login.
 // The offer expires after two minutes; once the user accepts it, the
 // pending credential expires after ten minutes or when the browser closes.
+import { isAlreadySaved, matchingEntries } from "./src/autofill.js";
+import {
+  decryptVault,
+  encryptEntries,
+  importVaultKey,
+} from "./src/crypto.js";
+import { hostMatches, normalizeHost } from "./src/host.js";
 import {
   OFFER_TTL_MS,
   PENDING_TTL_MS,
@@ -12,6 +19,25 @@ import {
 
 const OFFER_KEY = "offerCredential";
 const PENDING_KEY = "pendingCredential";
+const STORAGE_KEY = "heliumLocalVault";
+const AUTO_UNLOCK_KEY = "autoUnlockKey";
+
+// With auto-unlock on, the derived key lives in this browser profile
+// (opt-in, off by default), so the background worker can open the vault
+// without the master password and offer accounts on login pages.
+async function loadUnlocked() {
+  const stored = await chrome.storage.local.get([STORAGE_KEY, AUTO_UNLOCK_KEY]);
+  const vault = stored[STORAGE_KEY];
+  const encodedKey = stored[AUTO_UNLOCK_KEY];
+  if (!vault || !encodedKey) return null;
+  try {
+    const key = await importVaultKey(encodedKey);
+    const { salt, entries } = await decryptVault(key, vault);
+    return { key, salt, entries, vault };
+  } catch {
+    return null;
+  }
+}
 
 function senderHost(sender) {
   try {
@@ -49,6 +75,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: false });
         return;
       }
+      const unlocked = await loadUnlocked();
+      if (unlocked && isAlreadySaved(unlocked.entries, credential)) {
+        sendResponse({ ok: false, alreadySaved: true });
+        return;
+      }
       await chrome.storage.session.set({
         [OFFER_KEY]: {
           site: credential.site,
@@ -82,6 +113,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: false });
         return;
       }
+      const unlocked = await loadUnlocked();
+      if (unlocked) {
+        const existing = unlocked.entries.find(
+          (entry) =>
+            normalizeHost(entry.site) === normalizeHost(offer.site) &&
+            entry.username === offer.username,
+        );
+        if (existing) {
+          existing.password = offer.password;
+        } else {
+          unlocked.entries.push({
+            id: crypto.randomUUID(),
+            site: normalizeHost(offer.site),
+            username: offer.username,
+            password: offer.password,
+            notes: "",
+            createdAt: new Date().toISOString(),
+          });
+        }
+        const vault = await encryptEntries(
+          unlocked.key,
+          unlocked.salt,
+          unlocked.entries,
+          unlocked.vault.kdf.iterations,
+        );
+        await chrome.storage.local.set({ [STORAGE_KEY]: vault });
+        await chrome.storage.session.remove(OFFER_KEY);
+        sendResponse({ ok: true, saved: true, updated: Boolean(existing) });
+        return;
+      }
       await chrome.storage.session.set({
         [PENDING_KEY]: {
           site: offer.site,
@@ -94,6 +155,41 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await chrome.action.setBadgeText({ text: "1" });
       await chrome.action.setBadgeBackgroundColor({ color: "#111114" });
       sendResponse({ ok: true });
+      return;
+    }
+
+    if (message?.type === "get-autofill") {
+      const unlocked = await loadUnlocked();
+      if (!unlocked || !hostname) {
+        sendResponse({ ok: false, accounts: [] });
+        return;
+      }
+      // Usernames only, so the page can label the card. The password is
+      // released by fill-account after the user picks an account, and
+      // only to a page whose host matches the saved site.
+      sendResponse({
+        ok: true,
+        accounts: matchingEntries(unlocked.entries, hostname).map((entry) => ({
+          id: entry.id,
+          site: entry.site,
+          username: entry.username,
+        })),
+      });
+      return;
+    }
+
+    if (message?.type === "fill-account") {
+      const unlocked = await loadUnlocked();
+      const entry = unlocked?.entries.find((item) => item.id === message.id);
+      if (!entry || !hostMatches(entry.site, `https://${hostname}`)) {
+        sendResponse({ ok: false });
+        return;
+      }
+      sendResponse({
+        ok: true,
+        username: entry.username,
+        password: entry.password,
+      });
       return;
     }
 
