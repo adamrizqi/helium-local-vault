@@ -1,5 +1,7 @@
 # Helium Local Vault
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A local, encrypted password-manager extension for [Helium](https://helium.computer/)
 and other Chromium browsers.
 
