@@ -8,13 +8,15 @@ and other Chromium browsers.
 Helium intentionally ships without a built-in password manager and recommends
 using a dedicated one through an extension. This project is a small, auditable
 answer to that gap: **no account, no server, and no sync** — the vault lives
-encrypted on your own device and opens only with your master password.
+encrypted on your own device and opens with your master password (or, only
+if you explicitly turn it on, an auto-unlock key stored in this browser
+profile — see below).
 
 > ⚠️ **Early-stage project.** This is a learning/portfolio project and has not
 > had an independent security audit. Review the code, keep an encrypted backup,
 > and do not make it the only copy of passwords you cannot afford to lose.
 
-## Features (v0.3)
+## Features (v0.3.1)
 
 - Create a vault protected by a master password
 - AES-256-GCM encryption with a PBKDF2-HMAC-SHA-256 derived key (600,000 iterations)
@@ -52,8 +54,12 @@ master password ──PBKDF2-HMAC-SHA-256 (600k, random salt)──▶ AES-256 k
 vault JSON ──AES-256-GCM (random IV per save)──▶ chrome.storage.local
 ```
 
-The master password and the derived key are never stored. Closing the popup
-drops the key from memory, so the vault must be unlocked again next time.
+The master password is never stored. By default the derived key is not
+stored either: closing the popup drops it from memory, so the vault must be
+unlocked again next time. The only exception is the opt-in auto-unlock
+above, which stores the derived key in this browser profile until you turn
+it off or lock the vault. Inline autofill only releases a password on HTTPS
+pages (or localhost), never on plain HTTP.
 
 ## Development
 

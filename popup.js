@@ -282,11 +282,16 @@ $("unlockPassword").addEventListener("keydown", (event) => {
   if (event.key === "Enter") $("unlockButton").click();
 });
 
-$("lockButton").addEventListener("click", () => {
+$("lockButton").addEventListener("click", async () => {
+  // Locking must actually lock: with auto-unlock on, the stored key would
+  // reopen the vault on the next popup open and keep offering accounts on
+  // login pages, so remove it too.
+  await chrome.storage.local.remove(AUTO_UNLOCK_KEY);
+  $("autoUnlockToggle").checked = false;
   state = { ...state, key: null, salt: null, entries: [] };
   show("unlockView");
   renderPending();
-  setStatus("Vault terkunci.");
+  setStatus("Vault terkunci. Buka otomatis juga dimatikan, jadi master password akan diminta lagi.");
 });
 
 $("autoUnlockToggle").addEventListener("change", async (event) => {

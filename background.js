@@ -8,7 +8,7 @@ import {
   encryptEntries,
   importVaultKey,
 } from "./src/crypto.js";
-import { hostMatches, normalizeHost } from "./src/host.js";
+import { hostMatches, isSecureAutofillUrl, normalizeHost } from "./src/host.js";
 import {
   OFFER_TTL_MS,
   PENDING_TTL_MS,
@@ -159,6 +159,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message?.type === "get-autofill") {
+      if (!isSecureAutofillUrl(sender.url)) {
+        sendResponse({ ok: false, accounts: [] });
+        return;
+      }
       const unlocked = await loadUnlocked();
       if (!unlocked || !hostname) {
         sendResponse({ ok: false, accounts: [] });
@@ -179,6 +183,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message?.type === "fill-account") {
+      if (!isSecureAutofillUrl(sender.url)) {
+        sendResponse({ ok: false });
+        return;
+      }
       const unlocked = await loadUnlocked();
       const entry = unlocked?.entries.find((item) => item.id === message.id);
       if (!entry || !hostMatches(entry.site, `https://${hostname}`)) {

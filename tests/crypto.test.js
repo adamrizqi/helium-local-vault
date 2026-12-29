@@ -10,7 +10,7 @@ import {
   validateVault,
 } from "../src/crypto.js";
 import { isAlreadySaved, matchingEntries } from "../src/autofill.js";
-import { hostMatches, normalizeHost } from "../src/host.js";
+import { hostMatches, isSecureAutofillUrl, normalizeHost } from "../src/host.js";
 import { isExpired, isOfferFor } from "../src/offer.js";
 
 test("vault round-trip keeps entries and hides plaintext", async () => {
@@ -142,4 +142,27 @@ test("inline autofill only offers accounts for the matching host", () => {
     isAlreadySaved(entries, { site: "tiktok.com", username: "adam", password: "baru" }),
     false,
   );
+});
+
+test("inline autofill never releases a password on plain HTTP", () => {
+  assert.equal(isSecureAutofillUrl("https://www.tiktok.com/login"), true);
+  assert.equal(isSecureAutofillUrl("http://www.tiktok.com/login"), false);
+  assert.equal(isSecureAutofillUrl("http://localhost:3000/login"), true);
+  assert.equal(isSecureAutofillUrl("http://127.0.0.1:8080/login"), true);
+  assert.equal(isSecureAutofillUrl("bukan-url"), false);
+});
+
+test("a bare public suffix never matches as a saved host", () => {
+  assert.equal(hostMatches("com", "https://example.com/login"), false);
+  assert.equal(hostMatches("co", "https://example.co/login"), false);
+  assert.equal(hostMatches("localhost", "http://localhost:3000/login"), true);
+});
+
+test("locking the vault also removes the auto-unlock key", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const popup = await readFile("popup.js", "utf8");
+  const lockHandler = popup.slice(popup.indexOf('$("lockButton")'));
+  assert.match(lockHandler, /storage\.local\.remove\(AUTO_UNLOCK_KEY\)/);
+  const background = await readFile("background.js", "utf8");
+  assert.match(background, /isSecureAutofillUrl\(sender\.url\)/);
 });
