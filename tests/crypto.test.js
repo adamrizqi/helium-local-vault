@@ -74,6 +74,11 @@ test("save-offer wiring: content script, background worker, pending card", async
   assert.match(content, /get-offer/);
   assert.doesNotMatch(content, /<p>\$\{credential\.username/);
   assert.match(content, /attachShadow\(\{ mode: "closed" \}\)/);
+  // Formless (SPA) logins: login-labelled button or Enter in the password
+  // field, and banner timers that only expire their own banner.
+  assert.match(content, /handleFormlessLogin/);
+  assert.match(content, /event\.key === "Enter"/);
+  assert.match(content, /bannerHost === host/);
   const background = await readFile("background.js", "utf8");
   assert.match(background, /storage\.session/);
   assert.doesNotMatch(background, /storage\.local/);

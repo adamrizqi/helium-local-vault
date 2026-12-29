@@ -99,6 +99,8 @@
     const [later, save] = root.querySelectorAll("button");
     later.addEventListener("click", () => {
       chrome.runtime.sendMessage({ type: "discard-offer" });
+      // Let the same login offer again if the user retries on this page.
+      lastPromptKey = "";
       removeBanner();
     });
     save.addEventListener("click", () => {
@@ -114,17 +116,25 @@
           text.textContent = "Masuk sekali lagi untuk menampilkan tawaran ini.";
         }
         root.querySelector(".actions").remove();
-        setTimeout(removeBanner, 6000);
+        const host = bannerHost;
+        setTimeout(() => {
+          if (bannerHost === host) removeBanner();
+        }, 6000);
       });
     });
     document.documentElement.append(bannerHost);
+    const host = bannerHost;
     setTimeout(() => {
-      if (bannerHost) removeBanner();
+      // Only this banner expires; a newer one keeps its own timer.
+      if (bannerHost === host) {
+        lastPromptKey = "";
+        removeBanner();
+      }
     }, 30000);
   }
 
   function handleForm(form) {
-    if (!form || form.dataset.localVaultSeen === "1") return;
+    if (!form) return;
     const passwordField = pickPassword(form);
     if (!passwordField) return;
     const credential = {
@@ -163,6 +173,60 @@
         'button[type="submit"], input[type="submit"], button:not([type])',
       );
       if (button?.form && button.form.checkValidity()) handleForm(button.form);
+    },
+    true,
+  );
+
+  // Many modern logins have no <form> at all: a type="button" control or
+  // the Enter key drives a script instead. Catch those too, using the
+  // filled password field already on the page as the anchor.
+  const LOGIN_ACTION =
+    /\b(masuk|login|log in|sign in|daftar|sign up|register|lanjutkan|continue)\b/i;
+
+  function containerFor(passwordField) {
+    let node = passwordField.parentElement;
+    for (let depth = 0; node && depth < 8; depth += 1) {
+      if (
+        node.querySelector(
+          'input[type="email"], input[type="text"], input[type="tel"], input:not([type])',
+        )
+      ) {
+        return node;
+      }
+      node = node.parentElement;
+    }
+    return passwordField.parentElement || document.body;
+  }
+
+  function handleFormlessLogin() {
+    const passwordField = pickPassword(document);
+    if (passwordField) handleForm(containerFor(passwordField));
+  }
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      const control = event.target.closest(
+        'button[type="button"], input[type="button"], [role="button"]',
+      );
+      if (!control || control.form) return;
+      const label = `${control.textContent || ""} ${control.value || ""} ${
+        control.getAttribute("aria-label") || ""
+      }`;
+      if (LOGIN_ACTION.test(label)) handleFormlessLogin();
+    },
+    true,
+  );
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.key === "Enter" &&
+        event.target.matches?.('input[type="password"]') &&
+        !event.target.form
+      ) {
+        handleFormlessLogin();
+      }
     },
     true,
   );
