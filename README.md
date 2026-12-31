@@ -70,6 +70,8 @@ npm test        # crypto + host-matching tests (Node's built-in runner)
 npm run check   # syntax + manifest sanity check
 ```
 
+Release history lives in [CHANGELOG.md](CHANGELOG.md).
+
 ## Roadmap
 
 - [ ] TOTP (2FA) codes in the same vault
